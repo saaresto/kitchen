@@ -5,8 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Make a Reservation</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
-    <style>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@eonasdan/tempus-dominus@6.9.4/dist/css/tempus-dominus.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+            <style>
         body {
             background: antiquewhite;
         }
@@ -21,6 +22,10 @@
         .error-message {
             color: red;
             font-size: 0.9em;
+        }
+        /* Fix for invisible Tempus Dominus buttons */
+        .tempus-dominus-widget .btn, .tempus-dominus-widget div[data-action] {
+            color: #000 !important;
         }
     </style>
 </head>
@@ -58,7 +63,12 @@
 
                 <div class="form-group">
                     <label for="dateTime">Дата и время</label>
-                    <input type="text" class="form-control" id="dateTime" th:field="*{dateTime}" required data-flatpickr="datetime">
+                    <div class="input-group" id="dateTimeWrapper" data-td-target-input='nearest' data-td-target-toggle='nearest'>
+                        <input type="text" class="form-control" id="dateTime" th:field="*{dateTime}" required data-td-target='#dateTimeWrapper'>
+                        <span class="input-group-text" data-td-target='#dateTimeWrapper' data-td-toggle='datetimepicker'>
+                            📅
+                        </span>
+                    </div>
                     <small class="form-text text-muted">Бронь возможна с 12:00 до 22:30</small>
                     <div class="error-message" th:if="${#fields.hasErrors('dateTime')}" th:errors="*{dateTime}"></div>
                 </div>
@@ -83,10 +93,10 @@
     </div>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
-    <script src="https://unpkg.com/flatpickr@4.6.13/dist/plugins/minMaxTimePlugin.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@popperjs/core@2.11.8/dist/umd/popper.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@eonasdan/tempus-dominus@6.9.4/dist/js/tempus-dominus.min.js"></script>
 
-    <!-- Initialize Flatpickr for date inputs -->
+    <!-- Initialize Tempus Dominus for date inputs -->
     <script>
         document.addEventListener('DOMContentLoaded', function() {
             // Prevent duplicate form submissions
@@ -108,208 +118,47 @@
             fetch('/bookings/disabled-dates')
                 .then(response => response.json())
                 .then(disabledDates => {
-                    // Convert ISO date strings to Date objects
-                    const disabledDateObjects = disabledDates.map(dateStr => new Date(dateStr));
-
-                    // Create an array of date strings in the format that flatpickr expects for direct disabling
-                    const disabledDateStrings = disabledDateObjects.map(date => {
-                        console.log("disabled date: ", date)
-                        return date.toISOString();
+                    // Convert disabled ranges to Tempus Dominus format
+                    const disabledTimeIntervals = disabledDates.map(range => {
+                        return {
+                            from: new Date(`${range.date}T${range.startTime}`),
+                            to: new Date(`${range.date}T${range.endTime}`)
+                        };
                     });
 
-                    // Initialize date-time picker with fetched disabled dates
-                    initializeFlatpickr(disabledDateObjects, disabledDateStrings);
+                    // Initialize date-time picker with fetched disabled time intervals
+                    initializeTempusDominus(disabledTimeIntervals);
                 })
                 .catch(error => {
                     console.error('Error fetching disabled dates:', error);
                     // Fallback initialization if fetch fails
-                    initializeFlatpickr([], []);
+                    initializeTempusDominus([]);
                 });
 
-            // Function to initialize flatpickr with disabled dates
-            function initializeFlatpickr(disabledDateObjects, disabledDateStrings) {
-                // Create a table for the minMaxTimePlugin
-                const timeTable = {
-                    // Keep the existing example
-                    "2025-01-10": {
-                        minTime: "16:00",
-                        maxTime: "22:00"
-                    }
-                };
-
-                // Group disabled times by date
-                const disabledTimesByDate = {};
-
-                for (const disabledDate of disabledDateObjects) {
-                    // Format the date as YYYY-MM-DD for the table key
-                    const dateKey = `${disabledDate.getFullYear()}-${String(disabledDate.getMonth() + 1).padStart(2, '0')}-${String(disabledDate.getDate()).padStart(2, '0')}`;
-
-                    // Format the time as HH:MM
-                    const timeStr = `${String(disabledDate.getHours()).padStart(2, '0')}:${String(disabledDate.getMinutes()).padStart(2, '0')}`;
-
-                    // Initialize the date entry if it doesn't exist
-                    if (!disabledTimesByDate[dateKey]) {
-                        disabledTimesByDate[dateKey] = [];
-                    }
-
-                    // Add the time to the list of disabled times for this date
-                    disabledTimesByDate[dateKey].push(timeStr);
-                }
-
-                // Add entries to the timeTable for each date with disabled times
-                for (const [dateKey, disabledTimes] of Object.entries(disabledTimesByDate)) {
-                    // Skip if this date already has an entry in the timeTable (like our example)
-                    if (timeTable[dateKey]) continue;
-
-                    // Add the date to the timeTable with appropriate time constraints
-                    timeTable[dateKey] = {};
-
-                    // For each date with disabled times, we need to determine appropriate minTime and maxTime
-                    // This is a simplified approach - you may need to adjust based on your specific requirements
-                    if (disabledTimes.length > 0) {
-                        // Sort the disabled times
-                        disabledTimes.sort();
-
-                        // For demonstration, let's set constraints around the disabled times
-                        // This is just an example approach - adjust as needed for your use case
-
-                        // Handle both single and multiple disabled times
-                        // For simplicity, we'll just use the first and last disabled times to set constraints
-                        {
-                            const firstDisabledTime = disabledTimes[0];
-                            const lastDisabledTime = disabledTimes[disabledTimes.length - 1];
-
-                            // Parse the first disabled time
-                            const [firstHours, firstMinutes] = firstDisabledTime.split(':').map(Number);
-
-                            // Parse the last disabled time
-                            const [lastHours, lastMinutes] = lastDisabledTime.split(':').map(Number);
-
-                            // Check if the disabled times are in the second half of the day
-                            if (firstHours >= 16) {
-                                // If disabled times start in the second half of the day,
-                                // set maxTime to 30 minutes before the first disabled time
-                                let newMaxMinutes = firstMinutes - 30;
-                                let newMaxHours = firstHours;
-
-                                if (newMaxMinutes < 0) {
-                                    newMaxMinutes += 60;
-                                    newMaxHours -= 1;
-                                }
-
-                                // Format the new time
-                                const maxTime = `${String(newMaxHours).padStart(2, '0')}:${String(newMaxMinutes).padStart(2, '0')}`;
-
-                                // Only set if it's within reasonable bounds (adjust as needed)
-                                if (newMaxHours >= 12) {
-                                    timeTable[dateKey].maxTime = maxTime;
-                                }
-                            } else {
-                                // If disabled times are in the first half of the day,
-                                // set minTime to 30 minutes after the last disabled time
-                                let newMinMinutes = lastMinutes + 30;
-                                let newMinHours = lastHours;
-
-                                if (newMinMinutes >= 60) {
-                                    newMinMinutes -= 60;
-                                    newMinHours += 1;
-                                }
-
-                                // Format the new time
-                                const minTime = `${String(newMinHours).padStart(2, '0')}:${String(newMinMinutes).padStart(2, '0')}`;
-
-                                // Only set if it's within reasonable bounds (adjust as needed)
-                                if (newMinHours < 22) {
-                                    timeTable[dateKey].minTime = minTime;
-                                }
-                            }
+            // Function to initialize Tempus Dominus with disabled time intervals
+            function initializeTempusDominus(disabledTimeIntervals) {
+                const pickerElement = document.getElementById('dateTimeWrapper');
+                new tempusDominus.TempusDominus(pickerElement, {
+                    display: {
+                        theme: 'light',
+                        components: {
+                            calendar: true,
+                            date: true,
+                            month: true,
+                            year: true,
+                            decades: true,
+                            clock: true,
+                            hours: true,
+                            minutes: true
                         }
-                    }
-                }
-                console.log(timeTable);
-
-                flatpickr("input[data-flatpickr='datetime']", {
-                    defaultDate: now,
-                    altInput: true,
-                    altFormat: "F j, Y, H:i",
-                    minTime: "12:00",
-                    maxTime: "22:30",
-                    enableTime: true,
-                    dateFormat: "Y-m-d\\TH:i:S",
-                    time_24hr: true,
-                    allowInput: true,
-                    minuteIncrement: 30,
-                    disable: [
-                        // ...disabledDateStrings, // Add the disabled dates directly as strings
-                        function(date) {
-                            // Check if date is in the past
-                            var isInThePast = date < (now - (24 * 60 * 60 * 1000));
-                            if (isInThePast) return true;
-
-                            // Check if date and time match any disabled date
-                            for (const disabledDate of disabledDateObjects) {
-                                if (date.getFullYear() === disabledDate.getFullYear() &&
-                                    date.getMonth() === disabledDate.getMonth() &&
-                                    date.getDate() === disabledDate.getDate() &&
-                                    date.getHours() === disabledDate.getHours() &&
-                                    date.getMinutes() === disabledDate.getMinutes()) {
-                                    return true;
-                                }
-                            }
-
-                            return false;
-                        }
-                    ],
-                    plugins: [
-                        new minMaxTimePlugin({
-                            table: timeTable
-                        })
-                    ],
-                    locale: {
-                        "firstDayOfWeek": 1 // start week on Monday
                     },
-                    // Ensure times are only at :00 or :30 and check if date is disabled
-                    onClose: function(selectedDates, dateStr, instance) {
-                        if (selectedDates.length > 0) {
-                            const date = selectedDates[0];
-                            //
-                            // // Check if the selected date is disabled
-                            // let isDisabled = false;
-                            //
-                            // // Check if date is in the past
-                            // if (date < (now - (24 * 60 * 60 * 1000))) {
-                            //     isDisabled = true;
-                            // }
-                            //
-                            // // Check if date matches any disabled date
-                            // for (const disabledDate of disabledDateObjects) {
-                            //     if (date.getFullYear() === disabledDate.getFullYear() &&
-                            //         date.getMonth() === disabledDate.getMonth() &&
-                            //         date.getDate() === disabledDate.getDate() &&
-                            //         date.getHours() === disabledDate.getHours() &&
-                            //         date.getMinutes() === disabledDate.getMinutes()) {
-                            //         isDisabled = true;
-                            //         break;
-                            //     }
-                            // }
-                            //
-                            // if (isDisabled) {
-                            //     // If date is disabled, reset to default date
-                            //     instance.setDate(now);
-                            //     return;
-                            // }
-
-                            // Ensure times are only at :00 or :30
-                            const minutes = date.getMinutes();
-                            if (minutes !== 0 && minutes !== 30) {
-                                // Round to nearest half hour
-                                date.setMinutes(minutes < 15 ? 0 : (minutes < 45 ? 30 : 0));
-                                if (minutes >= 45) {
-                                    date.setHours(date.getHours() + 1);
-                                }
-                                instance.setDate(date);
-                            }
-                        }
+                    stepping: 30,
+                    localization: {
+                        format: 'dd.MM.yyyy, HH:mm',
+                        hourCycle: 'h23'
+                    },
+                    restrictions: {
+                        disabledTimeIntervals: disabledTimeIntervals
                     }
                 });
             }
