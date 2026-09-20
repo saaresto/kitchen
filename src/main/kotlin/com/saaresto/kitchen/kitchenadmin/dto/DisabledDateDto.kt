@@ -8,3 +8,8 @@ data class DisabledDateRange(
     val startTime: LocalTime,
     val endTime: LocalTime
 )
+
+data class DisabledDatesResponse(
+    val disabledDates: List<LocalDate>,
+    val disabledTimeIntervals: List<DisabledDateRange>
+)

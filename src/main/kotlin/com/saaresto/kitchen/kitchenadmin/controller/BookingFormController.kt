@@ -46,14 +46,14 @@ class BookingFormController(
     fun getDisabledDates(
         @RequestParam("start", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) startDate: LocalDate?,
         @RequestParam("end", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) endDate: LocalDate?
-    ): ResponseEntity<List<com.saaresto.kitchen.kitchenadmin.dto.DisabledDateRange>> {
+    ): ResponseEntity<com.saaresto.kitchen.kitchenadmin.dto.DisabledDatesResponse> {
         val start = startDate ?: LocalDate.now()
         val end = endDate ?: start.plusMonths(3)
 
         // Get disabled dates from service
-        val disabledDateRanges = disabledDateService.getDisabledDateRangesForRange(start, end)
+        val disabledDatesResponse = disabledDateService.getDisabledDatesResponseForRange(start, end)
 
-        return ResponseEntity.ok(disabledDateRanges)
+        return ResponseEntity.ok(disabledDatesResponse)
     }
 
     @PostMapping("/create")

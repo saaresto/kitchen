@@ -124,7 +124,7 @@ class DisabledDateService(private val disabledDateRepository: DisabledDateReposi
         return false
     }
 
-    fun getDisabledDateRangesForRange(startDate: LocalDate, endDate: LocalDate): List<com.saaresto.kitchen.kitchenadmin.dto.DisabledDateRange> {
+    fun getDisabledDatesResponseForRange(startDate: LocalDate, endDate: LocalDate): com.saaresto.kitchen.kitchenadmin.dto.DisabledDatesResponse {
         val maxRangeMonths = 6L
         val actualEndDate = if (startDate.plusMonths(maxRangeMonths).isBefore(endDate)) {
             startDate.plusMonths(maxRangeMonths)
@@ -132,7 +132,8 @@ class DisabledDateService(private val disabledDateRepository: DisabledDateReposi
             endDate
         }
 
-        val result = mutableListOf<com.saaresto.kitchen.kitchenadmin.dto.DisabledDateRange>()
+        val disabledDatesList = mutableListOf<LocalDate>()
+        val disabledTimeIntervalsList = mutableListOf<com.saaresto.kitchen.kitchenadmin.dto.DisabledDateRange>()
 
         // Get all disabled dates in the range
         val disabledDates = disabledDateRepository.findByDateRange(startDate, actualEndDate)
@@ -141,21 +142,25 @@ class DisabledDateService(private val disabledDateRepository: DisabledDateReposi
         val recurringDates = disabledDateRepository.findRecurring()
 
         for (disabledDate in disabledDates) {
-            val start = disabledDate.startTime ?: LocalTime.of(12, 0)
-            val end = disabledDate.endTime ?: LocalTime.of(22, 30)
-            result.add(com.saaresto.kitchen.kitchenadmin.dto.DisabledDateRange(disabledDate.date, start, end))
+            if (disabledDate.startTime == null || disabledDate.endTime == null) {
+                disabledDatesList.add(disabledDate.date)
+            } else {
+                disabledTimeIntervalsList.add(com.saaresto.kitchen.kitchenadmin.dto.DisabledDateRange(disabledDate.date, disabledDate.startTime, disabledDate.endTime))
+            }
         }
 
         startDate.datesUntil(actualEndDate.plusDays(1)).forEach { date ->
             for (recurringDate in recurringDates) {
                 if (recurringDate.date.dayOfMonth == date.dayOfMonth && recurringDate.date.month == date.month) {
-                    val start = recurringDate.startTime ?: LocalTime.of(12, 0)
-                    val end = recurringDate.endTime ?: LocalTime.of(22, 30)
-                    result.add(com.saaresto.kitchen.kitchenadmin.dto.DisabledDateRange(date, start, end))
+                    if (recurringDate.startTime == null || recurringDate.endTime == null) {
+                        disabledDatesList.add(date)
+                    } else {
+                        disabledTimeIntervalsList.add(com.saaresto.kitchen.kitchenadmin.dto.DisabledDateRange(date, recurringDate.startTime, recurringDate.endTime))
+                    }
                 }
             }
         }
-        return result
+        return com.saaresto.kitchen.kitchenadmin.dto.DisabledDatesResponse(disabledDatesList, disabledTimeIntervalsList)
     }
 
     /**

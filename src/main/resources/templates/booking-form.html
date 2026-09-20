@@ -117,26 +117,29 @@
             // Fetch disabled dates from the server
             fetch('/bookings/disabled-dates')
                 .then(response => response.json())
-                .then(disabledDates => {
+                .then(data => {
                     // Convert disabled ranges to Tempus Dominus format
-                    const disabledTimeIntervals = disabledDates.map(range => {
+                    const disabledTimeIntervals = data.disabledTimeIntervals.map(range => {
                         return {
                             from: new Date(`${range.date}T${range.startTime}`),
                             to: new Date(`${range.date}T${range.endTime}`)
                         };
                     });
 
-                    // Initialize date-time picker with fetched disabled time intervals
-                    initializeTempusDominus(disabledTimeIntervals);
+                    // Convert disabled dates to Tempus Dominus format
+                    const disabledDates = data.disabledDates.map(dateStr => new Date(dateStr));
+
+                    // Initialize date-time picker with fetched disabled time intervals and dates
+                    initializeTempusDominus(disabledTimeIntervals, disabledDates);
                 })
                 .catch(error => {
                     console.error('Error fetching disabled dates:', error);
                     // Fallback initialization if fetch fails
-                    initializeTempusDominus([]);
+                    initializeTempusDominus([], []);
                 });
 
-            // Function to initialize Tempus Dominus with disabled time intervals
-            function initializeTempusDominus(disabledTimeIntervals) {
+            // Function to initialize Tempus Dominus with disabled time intervals and dates
+            function initializeTempusDominus(disabledTimeIntervals, disabledDates) {
                 const pickerElement = document.getElementById('dateTimeWrapper');
                 new tempusDominus.TempusDominus(pickerElement, {
                     display: {
@@ -158,7 +161,8 @@
                         hourCycle: 'h23'
                     },
                     restrictions: {
-                        disabledTimeIntervals: disabledTimeIntervals
+                        disabledTimeIntervals: disabledTimeIntervals,
+                        disabledDates: disabledDates
                     }
                 });
             }
