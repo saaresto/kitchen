@@ -75,6 +75,10 @@ class BookingFormController(
             bindingResult.rejectValue("visitorsCount", "error.visitorsCount", "Number of guests must be at least 1")
         }
 
+        if (!bindingResult.hasFieldErrors("dateTime") && disabledDateService.isDateTimeDisabled(bookingRequest.dateTime)) {
+            bindingResult.rejectValue("dateTime", "booking.unavailable", "Буп! Это время недоступно. Выберите другую дату или время.")
+        }
+
         if (bindingResult.hasErrors()) {
             return "booking-form"
         }

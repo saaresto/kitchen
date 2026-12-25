@@ -64,7 +64,7 @@
                 <div class="form-group">
                     <label for="dateTime">Дата и время</label>
                     <div class="input-group" id="dateTimeWrapper" data-td-target-input='nearest' data-td-target-toggle='nearest'>
-                        <input type="text" class="form-control" id="dateTime" th:field="*{dateTime}" required data-td-target='#dateTimeWrapper'>
+                        <input type="text" class="form-control" id="dateTime" name="dateTime" th:value="*{#temporals.format(dateTime, 'dd.MM.yyyy, HH:mm')}" readonly data-td-target='#dateTimeWrapper'>
                         <span class="input-group-text" data-td-target='#dateTimeWrapper' data-td-toggle='datetimepicker'>
                             📅
                         </span>
@@ -110,24 +110,40 @@
                 submitButton.innerHTML = 'Отправка...';
             });
 
-            var now = new Date()
-            now.setMinutes(0,0,0);
-            now.setHours(now.getHours() + 3);
+            const step = 30;
+            const opening = 12 * 60;
+            const closing = 22 * 60 + 30;
+
+            function dayKey(date) {
+                return new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
+            }
+
+            function availableSlots(day, intervals) {
+                const slots = [];
+                for (let minute = opening; minute <= closing; minute += step) {
+                    const slot = new Date(day);
+                    slot.setHours(0, minute, 0, 0);
+                    if (!intervals.some(({from, to}) => slot > from && slot < to)) {
+                        slots.push(minute);
+                    }
+                }
+                return slots;
+            }
 
             // Fetch disabled dates from the server
             fetch('/bookings/disabled-dates')
                 .then(response => response.json())
                 .then(data => {
-                    // Convert disabled ranges to Tempus Dominus format
+                    // Tempus Dominus excludes endpoints, while the server blocks both.
                     const disabledTimeIntervals = data.disabledTimeIntervals.map(range => {
                         return {
-                            from: new Date(`${range.date}T${range.startTime}`),
-                            to: new Date(`${range.date}T${range.endTime}`)
+                            from: new Date(Date.parse(`${range.date}T${range.startTime}`) - 1),
+                            to: new Date(Date.parse(`${range.date}T${range.endTime}`) + 1)
                         };
                     });
 
                     // Convert disabled dates to Tempus Dominus format
-                    const disabledDates = data.disabledDates.map(dateStr => new Date(dateStr));
+                    const disabledDates = data.disabledDates.map(dateStr => new Date(dateStr + "T00:00:00"));
 
                     // Initialize date-time picker with fetched disabled time intervals and dates
                     initializeTempusDominus(disabledTimeIntervals, disabledDates);
@@ -141,7 +157,18 @@
             // Function to initialize Tempus Dominus with disabled time intervals and dates
             function initializeTempusDominus(disabledTimeIntervals, disabledDates) {
                 const pickerElement = document.getElementById('dateTimeWrapper');
-                new tempusDominus.TempusDominus(pickerElement, {
+                const slotsByDay = new Map();
+                for (const {from} of disabledTimeIntervals) {
+                    // Undo the 1 ms adjustment for intervals starting at midnight.
+                    const day = dayKey(new Date(from.getTime() + 1));
+                    if (slotsByDay.has(day)) continue;
+                    const slots = availableSlots(day, disabledTimeIntervals);
+                    slotsByDay.set(day, slots);
+                    if (!slots.length) disabledDates.push(new Date(day));
+                }
+                const normalSlots = availableSlots(new Date(), []);
+                const picker = new tempusDominus.TempusDominus(pickerElement, {
+                    allowInputToggle: true,
                     display: {
                         theme: 'light',
                         components: {
@@ -155,7 +182,7 @@
                             minutes: true
                         }
                     },
-                    stepping: 30,
+                    stepping: step,
                     localization: {
                         format: 'dd.MM.yyyy, HH:mm',
                         hourCycle: 'h23'
@@ -164,6 +191,20 @@
                         disabledTimeIntervals: disabledTimeIntervals,
                         disabledDates: disabledDates
                     }
+                });
+
+                picker.subscribe(tempusDominus.Namespace.events.change, ({date, oldDate}) => {
+                    if (!date || (oldDate && dayKey(date) === dayKey(oldDate))) return;
+                    const slots = slotsByDay.get(dayKey(date)) ?? normalSlots;
+                    const minute = date.getHours() * 60 + date.getMinutes();
+                    if (!slots.length || slots.includes(minute)) return;
+
+                    // Slots are ascending, so ties go to the later time.
+                    const nearest = slots.reduce((best, next) =>
+                        Math.abs(next - minute) <= Math.abs(best - minute) ? next : best);
+                    const adjusted = date.clone;
+                    adjusted.setHours(0, nearest, 0, 0);
+                    picker.dates.setValue(adjusted);
                 });
             }
         });

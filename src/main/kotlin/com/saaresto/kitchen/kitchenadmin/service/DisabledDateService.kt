@@ -92,36 +92,13 @@ class DisabledDateService(private val disabledDateRepository: DisabledDateReposi
         val date = dateTime.toLocalDate()
         val time = dateTime.toLocalTime()
 
-        // Check if the date is fully disabled
-        val disabledDates = disabledDateRepository.findByDate(date)
-        if (disabledDates.any { it.startTime == null && it.endTime == null }) {
-            return true
-        }
+        fun blocksTime(rule: DisabledDate): Boolean =
+            rule.startTime == null || rule.endTime == null || time in rule.startTime..rule.endTime
 
-        // Check if the time is within a disabled time range
-        if (disabledDates.any { 
-            it.startTime != null && it.endTime != null && 
-            time >= it.startTime && time <= it.endTime 
-        }) {
-            return true
-        }
-
-        // Check recurring dates
-        val recurringDates = disabledDateRepository.findRecurring()
-            .filter { it.date.dayOfMonth == date.dayOfMonth && it.date.month == date.month }
-
-        if (recurringDates.any { it.startTime == null && it.endTime == null }) {
-            return true
-        }
-
-        if (recurringDates.any { 
-            it.startTime != null && it.endTime != null && 
-            time >= it.startTime && time <= it.endTime 
-        }) {
-            return true
-        }
-
-        return false
+        return disabledDateRepository.findByDate(date).any(::blocksTime) ||
+            disabledDateRepository.findRecurring().any {
+                it.date.dayOfMonth == date.dayOfMonth && it.date.month == date.month && blocksTime(it)
+            }
     }
 
     fun getDisabledDatesResponseForRange(startDate: LocalDate, endDate: LocalDate): com.saaresto.kitchen.kitchenadmin.dto.DisabledDatesResponse {
