@@ -10,8 +10,8 @@ COPY gradle ./gradle
 # Copy the source code
 COPY src ./src
 
-# Build the application
-RUN gradle bootJar --no-daemon
+# Avoid transient Kotlin daemon files during the image layer snapshot.
+RUN gradle bootJar --no-daemon -Pkotlin.compiler.execution.strategy=in-process
 
 # Runtime stage
 FROM eclipse-temurin:17-jre-alpine
