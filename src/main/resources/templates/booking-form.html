@@ -188,6 +188,7 @@
                         hourCycle: 'h23'
                     },
                     restrictions: {
+                        enabledHours: [...new Set(normalSlots.map(minute => Math.floor(minute / 60)))],
                         disabledTimeIntervals: disabledTimeIntervals,
                         disabledDates: disabledDates
                     }

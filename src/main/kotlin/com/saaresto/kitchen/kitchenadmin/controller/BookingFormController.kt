@@ -18,6 +18,7 @@ import org.springframework.web.bind.annotation.ResponseBody
 import java.time.LocalDate
 import org.springframework.web.servlet.mvc.support.RedirectAttributes
 import java.time.LocalDateTime
+import java.time.LocalTime
 
 @Controller
 @RequestMapping("/bookings")
@@ -26,6 +27,18 @@ class BookingFormController(
     private val disabledDateService: DisabledDateService
 ) {
 
+    private val opening = LocalTime.of(12, 0)
+    private val closing = LocalTime.of(22, 30)
+
+    internal fun defaultBookingTime(now: LocalDateTime): LocalDateTime {
+        val nextHour = now.plusHours(1).withMinute(0).withSecond(0).withNano(0)
+        return when {
+            nextHour.toLocalTime() < opening -> nextHour.toLocalDate().atTime(opening)
+            nextHour.toLocalTime() > closing -> nextHour.toLocalDate().plusDays(1).atTime(opening)
+            else -> nextHour
+        }
+    }
+
     @GetMapping("/create")
     fun showBookingForm(model: Model): String {
         if (!model.containsAttribute("bookingRequest")) {
@@ -33,7 +46,7 @@ class BookingFormController(
                 mainVisitorName = "",
                 mainVisitorPhone = "",
                 visitorsCount = 1,
-                dateTime = LocalDateTime.now().plusHours(1).withMinute(0).withSecond(0).withNano(0),
+                dateTime = defaultBookingTime(LocalDateTime.now()),
                 tableId = "1",
                 notes = ""
             ))
@@ -75,8 +88,13 @@ class BookingFormController(
             bindingResult.rejectValue("visitorsCount", "error.visitorsCount", "Number of guests must be at least 1")
         }
 
-        if (!bindingResult.hasFieldErrors("dateTime") && disabledDateService.isDateTimeDisabled(bookingRequest.dateTime)) {
-            bindingResult.rejectValue("dateTime", "booking.unavailable", "Буп! Это время недоступно. Выберите другую дату или время.")
+        if (!bindingResult.hasFieldErrors("dateTime")) {
+            val time = bookingRequest.dateTime.toLocalTime()
+            if (time !in opening..closing) {
+                bindingResult.rejectValue("dateTime", "booking.hours", "Бронь возможна с $opening до $closing.")
+            } else if (disabledDateService.isDateTimeDisabled(bookingRequest.dateTime)) {
+                bindingResult.rejectValue("dateTime", "booking.unavailable", "Буп! Это время недоступно. Выберите другую дату или время.")
+            }
         }
 
         if (bindingResult.hasErrors()) {

@@ -43,7 +43,7 @@ class PhoneNumberNormalizationTest {
             mainVisitorName = "Test User",
             mainVisitorPhone = "+77771112233",
             visitorsCount = 2,
-            dateTime = LocalDateTime.now().withMinute(0),
+            dateTime = LocalDateTime.of(2030, 5, 10, 12, 0),
             tableId = "1",
             notes = "Test booking"
         )
@@ -68,7 +68,7 @@ class PhoneNumberNormalizationTest {
             mainVisitorName = "Test User",
             mainVisitorPhone = "77771112233",
             visitorsCount = 2,
-            dateTime = LocalDateTime.now().withMinute(0),
+            dateTime = LocalDateTime.of(2030, 5, 10, 12, 0),
             tableId = "1",
             notes = "Test booking"
         )
@@ -93,7 +93,7 @@ class PhoneNumberNormalizationTest {
             mainVisitorName = "Test User",
             mainVisitorPhone = "7771112233",
             visitorsCount = 2,
-            dateTime = LocalDateTime.now().withMinute(0),
+            dateTime = LocalDateTime.of(2030, 5, 10, 12, 0),
             tableId = "1",
             notes = "Test booking"
         )
@@ -118,7 +118,7 @@ class PhoneNumberNormalizationTest {
             mainVisitorName = "Test User",
             mainVisitorPhone = "87771112233",
             visitorsCount = 2,
-            dateTime = LocalDateTime.now().withMinute(0),
+            dateTime = LocalDateTime.of(2030, 5, 10, 12, 0),
             tableId = "1",
             notes = "Test booking"
         )
